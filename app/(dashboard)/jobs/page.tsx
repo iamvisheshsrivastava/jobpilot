@@ -20,6 +20,7 @@ import {
   Download,
   ExternalLink,
   FileText,
+  FilterX,
   List,
   MoreHorizontal,
   Pencil,
@@ -249,6 +250,23 @@ export default function JobsPage() {
   const [sortBy, setSortBy] = useState<SortOption>("Date Added");
   const [sortAsc, setSortAsc] = useState(false);
   const [page, setPage] = useState(1);
+
+  const hasActiveFilters =
+    search !== "" ||
+    statusFilter !== "All" ||
+    priorityFilter !== "All" ||
+    showDuplicatesOnly ||
+    sortBy !== "Date Added" ||
+    sortAsc !== false;
+
+  const clearFilters = () => {
+    setSearch("");
+    setStatusFilter("All");
+    setPriorityFilter("All");
+    setShowDuplicatesOnly(false);
+    setSortBy("Date Added");
+    setSortAsc(false);
+  };
 
   // Bulk selection
   const [selectionMode, setSelectionMode] = useState(false);
@@ -795,6 +813,16 @@ export default function JobsPage() {
           >
             <ArrowUpDown className="size-4" /> Duplicates
           </button>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-600 hover:bg-white transition-colors"
+            >
+              <FilterX className="size-4" /> Clear filters
+            </button>
+          )}
 
           {!isDemo && (
             <button
