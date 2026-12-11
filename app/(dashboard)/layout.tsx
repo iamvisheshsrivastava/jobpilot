@@ -56,6 +56,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [notifLoading, setNotifLoading] = useState(false);
+  const [notifNextCursor, setNotifNextCursor] = useState<string | null>(null);
+  const [notifError, setNotifError] = useState(false);
+  const notifRequest = useRef<AbortController | null>(null);
   const themeRef = useRef<HTMLDivElement>(null);
   const avatarRef = useRef<HTMLDivElement>(null);
   const bellRef = useRef<HTMLDivElement>(null);
@@ -88,16 +91,34 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       .catch(() => {});
   }, [status, pathname]);
 
-  // Load notifications when bell opens
-  const loadNotifications = useCallback(async () => {
+  useEffect(() => () => notifRequest.current?.abort(), []);
+
+  const loadNotifications = useCallback(async (after: string | null = null) => {
+    notifRequest.current?.abort();
+    const request = new AbortController();
+    notifRequest.current = request;
     setNotifLoading(true);
+    setNotifError(false);
+    if (after === null) {
+      setNotifications([]);
+      setNotifNextCursor(null);
+    }
     try {
-      const r = await fetch("/api/notifications?limit=20");
+      const params = new URLSearchParams({ limit: "20" });
+      if (after !== null) params.set("after", after);
+      const r = await fetch(`/api/notifications?${params}`, { signal: request.signal });
+      if (!r.ok) throw new Error("Could not load notifications");
       const d = await r.json();
-      setNotifications(d.notifications ?? []);
+      if (request.signal.aborted) return;
+      setNotifications((prev) => after === null
+        ? (d.notifications ?? [])
+        : [...prev, ...(d.notifications ?? [])]);
       setUnreadCount(d.unreadCount ?? 0);
-    } catch { /* ignore */ } finally {
-      setNotifLoading(false);
+      setNotifNextCursor(d.nextCursor ?? null);
+    } catch {
+      if (!request.signal.aborted) setNotifError(true);
+    } finally {
+      if (!request.signal.aborted) setNotifLoading(false);
     }
   }, []);
 
@@ -361,9 +382,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
                   {/* List */}
                   <div className="max-h-96 overflow-y-auto">
-                    {notifLoading ? (
+                    {notifLoading && notifications.length === 0 ? (
                       <div className="flex items-center justify-center py-10 text-slate-400 text-sm">Loading…</div>
-                    ) : notifications.length === 0 ? (
+                    ) : notifications.length === 0 && !notifError ? (
                       <div className="flex flex-col items-center gap-2 py-10 text-slate-400">
                         <Bell className="size-8 opacity-30" />
                         <p className="text-sm">No notifications yet</p>
@@ -414,6 +435,18 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                       })
                     )}
                   </div>
+
+                  {(notifNextCursor !== null || notifError) && (
+                    <button
+                      type="button"
+                      className="w-full border-t px-4 py-2.5 text-center text-xs font-medium disabled:opacity-50"
+                      style={{ color: "var(--theme-nav-active-text, #6d28d9)" }}
+                      onClick={() => loadNotifications(notifNextCursor)}
+                      disabled={notifLoading}
+                    >
+                      {notifLoading ? "Loading…" : notifError ? "Could not load notifications. Retry" : "Load more"}
+                    </button>
+                  )}
 
                   {/* Footer */}
                   <div
