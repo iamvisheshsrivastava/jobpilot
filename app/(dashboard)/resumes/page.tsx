@@ -96,6 +96,22 @@ export default function ResumesPage() {
     setShowModal(true);
   }
 
+  async function handleDownload(v: ResumeVersionItem) {
+    if (!v.fileUrl) return;
+    try {
+      const url = await resolveFileUrl(v.fileUrl);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${v.name}.${v.fileUrl.includes("pdf") ? "pdf" : "docx"}`;
+      a.rel = "noreferrer";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch {
+      // Signed-URL fetch failed; nothing to download yet, same as a failed preview.
+    }
+  }
+
   async function openPreview(v: ResumeVersionItem) {
     if (!v.fileUrl) return;
     setPreviewItem(v);
@@ -241,7 +257,14 @@ export default function ResumesPage() {
                     >
                       <ExternalLink className="size-3" /> Open
                     </a>
-                  ) : null}
+                  ) : (
+                    <button
+                      onClick={() => handleDownload(v)}
+                      className="inline-flex items-center gap-1 text-xs text-slate-500 hover:underline"
+                    >
+                      <FileText className="size-3" /> Download
+                    </button>
+                  )}
                 </div>
               )}
 

@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server'
-import { getUser } from '@/lib/auth-ext'
+import { getUser, isDemoAccount } from '@/lib/auth-ext'
 import { prisma } from '@/lib/prisma'
+import { isValidStatus, isValidPriority, isSafeUrl } from '@/lib/validation'
 
 type JobStatus = string
 type JobPriority = string
 
-const DEMO_EMAIL = 'demo@jobpilot.app'
 
 // Normalize UI display names → DB values (also pass DB values through unchanged)
 const STATUS_NORMALIZE: Record<string, string> = {
@@ -47,26 +47,45 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   const user = await getUser(req)
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (user.email === DEMO_EMAIL) return NextResponse.json({ error: 'Demo account is read-only' }, { status: 403 })
+  if (isDemoAccount(user.email)) return NextResponse.json({ error: 'Demo account is read-only' }, { status: 403 })
 
   const job = await getOwnedJob(user.id, params.id)
   if (!job) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   const body = await req.json()
-  const { title, company, link, categoryId, status, priority, comments, deadline, pageNote, notes, resumeVersion, recruiterName, recruiterEmail, recruiterLinkedIn, applicationNotes, resumeVersionId, starred } = body
+  const { title, company, link, categoryId, status, priority, comments, deadline, pageNote, notes, resumeVersion, recruiterName, recruiterEmail, recruiterLinkedIn, applicationNotes, resumeVersionId, starred, interviewDate, interviewType, interviewLocation } = body
 
   if (categoryId) {
     const cat = await prisma.category.findFirst({ where: { id: categoryId, userId: user.id } })
     if (!cat) return NextResponse.json({ error: 'Category not found' }, { status: 404 })
   }
 
+  if (resumeVersionId) {
+    const rv = await prisma.resumeVersion.findFirst({ where: { id: resumeVersionId, userId: user.id } })
+    if (!rv) return NextResponse.json({ error: 'Resume version not found' }, { status: 404 })
+  }
+
   const dbStatus = status ? normalizeStatus(status) : undefined
   const dbPriority = priority ? normalizePriority(priority) : undefined
+
+  if (dbStatus && !isValidStatus(dbStatus)) return NextResponse.json({ error: 'Invalid status' }, { status: 400 })
+  if (dbPriority && !isValidPriority(dbPriority)) return NextResponse.json({ error: 'Invalid priority' }, { status: 400 })
+  if (link?.trim() && !isSafeUrl(link.trim())) return NextResponse.json({ error: 'Link must be a valid http(s) URL' }, { status: 400 })
+  if (recruiterLinkedIn?.trim() && !isSafeUrl(recruiterLinkedIn.trim())) {
+    return NextResponse.json({ error: 'Recruiter LinkedIn must be a valid http(s) URL' }, { status: 400 })
+  }
 
   const historyEntries: { fieldChanged: string; oldValue: string | null; newValue: string }[] = []
   if (dbStatus && dbStatus !== job.status) historyEntries.push({ fieldChanged: 'status', oldValue: job.status, newValue: dbStatus })
   if (dbPriority && dbPriority !== job.priority) historyEntries.push({ fieldChanged: 'priority', oldValue: job.priority, newValue: dbPriority })
   if (categoryId && categoryId !== job.categoryId) historyEntries.push({ fieldChanged: 'categoryId', oldValue: job.categoryId, newValue: categoryId })
+  if (interviewDate !== undefined) {
+    const newInterviewDate = interviewDate ? new Date(interviewDate).toISOString() : null
+    const oldInterviewDate = job.interviewDate ? job.interviewDate.toISOString() : null
+    if (newInterviewDate !== oldInterviewDate) {
+      historyEntries.push({ fieldChanged: 'interviewDate', oldValue: oldInterviewDate, newValue: newInterviewDate ?? '' })
+    }
+  }
 
   const data: Record<string, unknown> = {}
   if (title?.trim()) data.title = title.trim()
@@ -85,6 +104,14 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   // notes is NOT a Job column (belongs to JobNote via pageNote/upsert); do not write to data.notes
   if (resumeVersionId !== undefined) data.resumeVersionId = resumeVersionId || null
   if (starred !== undefined) data.starred = Boolean(starred)
+  if (interviewDate !== undefined) {
+    data.interviewDate = interviewDate ? new Date(interviewDate) : null
+    // Rescheduling (or clearing) the interview should let the 24h-ahead
+    // reminder cron fire again for the new date.
+    data.interviewReminderSentAt = null
+  }
+  if (interviewType !== undefined) data.interviewType = interviewType?.trim() || null
+  if (interviewLocation !== undefined) data.interviewLocation = interviewLocation?.trim() || null
 
   const updated = await prisma.$transaction(async (tx) => {
     const updatedJob = await tx.job.update({
@@ -111,7 +138,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 export async function DELETE(req: Request, { params }: { params: { id: string } }) {
   const user = await getUser(req)
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (user.email === DEMO_EMAIL) return NextResponse.json({ error: 'Demo account is read-only' }, { status: 403 })
+  if (isDemoAccount(user.email)) return NextResponse.json({ error: 'Demo account is read-only' }, { status: 403 })
 
   const job = await getOwnedJob(user.id, params.id)
   if (!job) return NextResponse.json({ error: 'Not found' }, { status: 404 })

@@ -1,14 +1,19 @@
+import { isDemoAccount } from '@/lib/auth-ext'
 import { NextResponse } from 'next/server'
-import { PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3'
+import { PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { auth } from '@/lib/auth'
 import { r2Client, R2_BUCKET } from '@/lib/r2'
+
 
 // POST /api/upload — upload a file to R2, returns { url }
 export async function POST(req: Request) {
   const session = await auth()
   if (!session?.user?.id) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+  if (isDemoAccount(session.user.email)) {
+    return NextResponse.json({ error: 'Demo account is read-only' }, { status: 403 })
   }
 
   const formData = await req.formData()
@@ -39,7 +44,7 @@ export async function POST(req: Request) {
   // Generate a signed URL valid for 7 days (read-only, for preview/download)
   const signedUrl = await getSignedUrl(
     r2Client,
-    new PutObjectCommand({ Bucket: R2_BUCKET, Key: key }),
+    new GetObjectCommand({ Bucket: R2_BUCKET, Key: key }),
     { expiresIn: 60 * 60 * 24 * 7 },
   )
 
@@ -53,6 +58,9 @@ export async function DELETE(req: Request) {
   const session = await auth()
   if (!session?.user?.id) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+  if (isDemoAccount(session.user.email)) {
+    return NextResponse.json({ error: 'Demo account is read-only' }, { status: 403 })
   }
 
   const { searchParams } = new URL(req.url)

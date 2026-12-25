@@ -7,12 +7,20 @@
       "testing": true
     }
   },
-  "buildCommand": "prisma generate && next build",
+  "buildCommand": "prisma migrate deploy && prisma generate && next build",
   "framework": "nextjs",
   "crons": [
     {
       "path": "/api/gmail/sync",
       "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/digest/weekly",
+      "schedule": "0 14 * * 1"
+    },
+    {
+      "path": "/api/cron/interview-reminders",
+      "schedule": "0 8 * * *"
     }
   ]
 }

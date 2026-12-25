@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
+import { getUser, isDemoAccount } from '@/lib/auth-ext'
 import { prisma } from '@/lib/prisma'
 import { decrypt } from '@/lib/crypto'
 
@@ -24,9 +24,14 @@ const MODEL_DEFAULTS: Record<string, string> = {
 }
 
 export async function POST(req: Request) {
-  const session = await auth()
-  if (!session?.user?.id) {
+  const user = await getUser(req)
+  if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+  // Defense in depth: cost/abuse concern only if a shared key is ever added
+  // to the demo account, but cheap to guard.
+  if (isDemoAccount(user.email)) {
+    return NextResponse.json({ error: 'Demo account is read-only' }, { status: 403 })
   }
 
   const { jobDescription } = await req.json()
@@ -36,7 +41,7 @@ export async function POST(req: Request) {
 
   // Fetch user profile from DB
   const profile = await prisma.userProfile.findUnique({
-    where: { userId: session.user.id },
+    where: { userId: user.id },
   })
 
   // Parse user's skills — could be JSON array or comma-separated string
@@ -55,7 +60,7 @@ export async function POST(req: Request) {
 
   // Fetch the most recently updated API key
   const keys = await prisma.apiKey.findMany({
-    where: { userId: session.user.id },
+    where: { userId: user.id },
     orderBy: { updatedAt: 'desc' },
     take: 1,
     select: { id: true, provider: true, encryptedKey: true, modelName: true },
@@ -197,7 +202,7 @@ Include programming languages, frameworks, tools, platforms, and technologies. E
       matchedNice,
     })
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: `Skill match error (${provider}): ${msg}` }, { status: 500 })
+    console.error('[skill-match]', provider, err)
+    return NextResponse.json({ error: 'Skill match failed. Please try again.' }, { status: 500 })
   }
 }

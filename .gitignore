@@ -76,3 +76,6 @@ server_err.txt
 /manifest.json
 /JobApplication.html
 /tests/
+
+.vercel
+.env*
