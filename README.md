@@ -1,4 +1,4 @@
-# JobPilot 🚀
+# JobPilot
 
 > **AI-powered job application tracker built for the German job market** — track every application, get AI suitability checks, generate ATS-optimised CVs, and never lose track of a deadline again.
 
@@ -8,21 +8,21 @@
 [![Chrome Extension](https://img.shields.io/badge/Chrome-Extension-green?logo=googlechrome)](https://chromewebstore.google.com/detail/jobpilot/jopnkmmamkgaalnhkjamcpldmkiloeak)
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
-🧩 **Chrome Extension:** [Install from Chrome Web Store](https://chromewebstore.google.com/detail/jobpilot/jopnkmmamkgaalnhkjamcpldmkiloeak)
+**Chrome Extension:** [Install from Chrome Web Store](https://chromewebstore.google.com/detail/jobpilot/jopnkmmamkgaalnhkjamcpldmkiloeak)
 
-## 🌍 Environments
+## Environments
 
 | Environment | Branch | Notes |
 |-------------|--------|-------|
-| 🟢 Production | `production` | Live at [jobpilot-lime.vercel.app](https://jobpilot-lime.vercel.app) |
-| 🟡 UAT | `UAT` | Vercel preview deployment, redeployed on every push |
-| 🔵 Testing | `testing` | Vercel preview deployment — this is the branch active development happens on |
+| Production | `production` | Live at [jobpilot-lime.vercel.app](https://jobpilot-lime.vercel.app) |
+| UAT | `UAT` | Vercel preview deployment, redeployed on every push |
+| Testing | `testing` | Vercel preview deployment — this is the branch active development happens on |
 
 Vercel assigns a new preview URL per branch (visible under **Deployments** in the dashboard); `main` is kept around for history but has deployments disabled in `vercel.json`.
 
 ---
 
-## 📸 Screenshots
+## Screenshots
 
 ### Landing Page
 ![Landing Page](public/screenshots/landing.png)
@@ -47,11 +47,11 @@ Applications-over-time trend, resume performance, and pipeline funnel, computed 
 
 ---
 
-## 🧩 Chrome Extension
+## Chrome Extension
 
 <img src="public/screenshots/extension-icon.png" width="80" alt="JobPilot Extension Icon" />
 
-> 🎉 The JobPilot Chrome Extension is **live on the Chrome Web Store!** [Install it here →](https://chromewebstore.google.com/detail/jobpilot/jopnkmmamkgaalnhkjamcpldmkiloeak)
+> The JobPilot Chrome Extension is **live on the Chrome Web Store.** [Install it here →](https://chromewebstore.google.com/detail/jobpilot/jopnkmmamkgaalnhkjamcpldmkiloeak)
 
 This is the part that actually makes the tracker usable day-to-day. Copy-pasting job titles, companies, and links into a spreadsheet is the reason most people give up on tracking applications after a week — so instead, you browse job boards the way you normally do, and save anything with one click from the browser.
 
@@ -98,16 +98,16 @@ generate a tailored CV, and manage your pipeline
 7. Hit **"Save Job"** — it appears in your dashboard immediately
 8. Back on the **web app**, track your progress: update status, set deadlines, add notes, and when ready — use **Generate CV** to create an ATS-optimised resume tailored to that specific job description
 
-> 📹 A full video walkthrough will be added here soon.
+> A full video walkthrough will be added here soon.
 
 ---
 
-## ✨ Features
+## Features
 
-### 📋 Job Tracker (Web Portal)
+### Job Tracker (Web Portal)
 - **Category management** — organise jobs into custom categories (e.g. *Germany – Backend*, *Remote – ML*)
 - **Full job CRUD** — title, company, URL, status, priority, deadline, comments, notes
-- **⭐ Star/Favourite** — pin high-priority applications to the top
+- **Star/Favourite** — pin high-priority applications to the top
 - **Bulk selection** — select multiple jobs and delete them in one click
 - **Filters & search** — search by title/company/notes, filter by status and priority
 - **Sort with direction toggle** — sort by date, title, company, deadline, priority, status, or starred; toggle ↑↓
@@ -118,28 +118,28 @@ generate a tailored CV, and manage your pipeline
 - **Pagination** — 10 rows per page
 - **Keyboard shortcuts** — `Esc` closes any open modal or exits selection mode
 
-### 🤖 AI Features
+### AI Features
 - **ATS CV Generator** — paste a job description and let the LLM rewrite your CV to match; download as **PDF** or **Word (.docx)**
 - **Suitability Check** — the Chrome extension checks any job page against your saved profile
 - **Job Enrichment** — automatically extracts title, company, and deadline from any job page
 
-### 👤 Profile Management
+### Profile Management
 - Store your full professional profile: work experience, education, skills, languages, certifications
 - Upload your existing CV (PDF) — text is extracted and saved
 - Profile data powers the AI suitability check and CV generator
 
-### ⚙️ API / LLM Settings
+### API / LLM Settings
 - Support for **OpenAI**, **Anthropic**, **Gemini**, **Groq**, and **OpenRouter**
 - Per-provider model presets + custom model name input
 - Keys are sent over HTTPS to the server once, encrypted at rest with AES-256-GCM, and only ever decrypted server-side to make the LLM call — the raw key is never returned to the browser again (the settings UI shows a masked `sk-a****3f2c` form)
 
-### 🔒 Demo Account
+### Demo Account
 - Try everything at `demo@jobpilot.app` / `Demo123456` — read-only mode
 - Pre-seeded with 18 realistic German job applications across 3 categories
 
 ---
 
-## 🏗️ Tech Stack
+## Tech Stack
 
 | Layer | Technology |
 |---|---|
@@ -160,7 +160,7 @@ generate a tailored CV, and manage your pipeline
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 - Node.js 18+
@@ -214,7 +214,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ---
 
-## 🧩 Loading the Extension Locally (Developer Mode)
+## Loading the Extension Locally (Developer Mode)
 
 1. Open Chrome → `chrome://extensions/`
 2. Enable **Developer Mode** (top-right toggle)
@@ -224,7 +224,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 jobpilot/
@@ -258,7 +258,7 @@ jobpilot/
 
 ---
 
-## 🔐 Security Notes
+## Security Notes
 
 - **LLM API keys** are encrypted at rest with AES-256-GCM (server-held key, `ENCRYPTION_KEY`) and decrypted only for the outbound call to the provider
 - **Gmail OAuth tokens** are encrypted at rest the same way
@@ -270,16 +270,16 @@ jobpilot/
 
 ---
 
-## 🤝 Contributing
+## Contributing
 
 Pull requests are welcome. For major changes, please open an issue first.
 
 ---
 
-## 📄 License
+## License
 
 [MIT](LICENSE)
 
 ---
 
-*Built with ❤️ for job seekers navigating the German tech market.*
+*Built for job seekers navigating the German tech market.*
