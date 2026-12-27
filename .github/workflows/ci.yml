@@ -34,3 +34,46 @@ jobs:
       - name: Lint
         continue-on-error: true
         run: npm run lint
+
+  prisma-migrations:
+    # Catches the class of bug from issue #49: schema.prisma drifting out of
+    # sync with prisma/migrations/ (e.g. a column added to the schema without
+    # a matching migration file, or a migration that was never generated).
+    # Applies every committed migration to a disposable Postgres instance and
+    # fails if the schema that results doesn't match schema.prisma, or if
+    # `prisma migrate status` reports anything pending/drifted.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: jobpilot_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/jobpilot_ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Apply committed migrations to a fresh database
+        run: npx prisma migrate deploy
+
+      - name: Verify no pending/drifted migrations
+        run: npx prisma migrate status
+
+      - name: Verify schema.prisma matches the applied migrations
+        run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
