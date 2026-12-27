@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto'
 import { NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { getUser, isDemoAccount } from '@/lib/auth-ext'
@@ -83,6 +84,10 @@ export async function POST(req: Request) {
   let attempt = 0
   for (; attempt < MAX_ATTEMPTS; attempt++) {
     try {
+      const trimmedTitle = title.trim()
+      const trimmedCompany = company?.trim() || null
+      const trimmedLink = link?.trim() || null
+
       job = await prisma.$transaction(
         async (tx) => {
           const maxJob = await tx.job.aggregate({
@@ -91,17 +96,48 @@ export async function POST(req: Request) {
           })
           const jobNumber = (maxJob._max.jobNumber ?? 0) + 1
 
+          // Duplicate detection (#32): flag jobs that look like the same
+          // posting saved twice — either an exact link match, or a
+          // case-insensitive title+company match. Reuse an existing group
+          // if the match already belongs to one, otherwise mint a new one
+          // and backfill it onto the existing match too.
+          const duplicateMatch = await tx.job.findFirst({
+            where: {
+              category: { userId: user.id },
+              OR: [
+                ...(trimmedLink ? [{ link: { equals: trimmedLink, mode: 'insensitive' as const } }] : []),
+                ...(trimmedCompany ? [{
+                  title: { equals: trimmedTitle, mode: 'insensitive' as const },
+                  company: { equals: trimmedCompany, mode: 'insensitive' as const },
+                }] : []),
+              ],
+            },
+            select: { id: true, duplicateGroupId: true },
+          })
+
+          let duplicateGroupId: string | null = null
+          if (duplicateMatch) {
+            duplicateGroupId = duplicateMatch.duplicateGroupId ?? randomUUID()
+            if (!duplicateMatch.duplicateGroupId) {
+              await tx.job.update({
+                where: { id: duplicateMatch.id },
+                data: { duplicateGroupId },
+              })
+            }
+          }
+
           const created = await tx.job.create({
             data: {
               categoryId,
               jobNumber,
-              title: title.trim(),
-              company: company?.trim() || null,
-              link: link?.trim() || null,
+              title: trimmedTitle,
+              company: trimmedCompany,
+              link: trimmedLink,
               status: (status as JobStatus) || 'IN_PROGRESS',
               priority: (priority as JobPriority) || 'MEDIUM',
               comments: comments?.trim() || null,
               deadline: deadline ? new Date(deadline) : null,
+              duplicateGroupId,
               ...(pageNote ? { note: { create: { content: pageNote } } } : {}),
             },
             include: { category: { select: { id: true, name: true } }, note: true },
