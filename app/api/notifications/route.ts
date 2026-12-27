@@ -10,12 +10,13 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const unreadOnly = searchParams.get("unread") === "true";
 
-  // Honor an explicit `limit`, default to 20 (matches the bell dropdown's
-  // page size), capped at 50 to avoid an unbounded query.
+  // Honor an explicit `limit`; default to 50 to preserve the previous
+  // hardcoded behavior for callers that don't pass one (e.g. the Inbox
+  // page), capped at 50 to avoid an unbounded query.
   const parsedLimit = Number(searchParams.get("limit"));
   const limit = Number.isFinite(parsedLimit) && parsedLimit > 0
     ? Math.min(Math.trunc(parsedLimit), 50)
-    : 20;
+    : 50;
 
   // Cursor-based pagination: the client passes the id of the last
   // notification it has, and we skip past it (`cursor` + `skip: 1`) rather
