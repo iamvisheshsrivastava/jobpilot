@@ -10,15 +10,33 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const unreadOnly = searchParams.get("unread") === "true";
 
+  // Honor an explicit `limit`, default to 20 (matches the bell dropdown's
+  // page size), capped at 50 to avoid an unbounded query.
+  const parsedLimit = Number(searchParams.get("limit"));
+  const limit = Number.isFinite(parsedLimit) && parsedLimit > 0
+    ? Math.min(Math.trunc(parsedLimit), 50)
+    : 20;
+
+  // Cursor-based pagination: the client passes the id of the last
+  // notification it has, and we skip past it (`cursor` + `skip: 1`) rather
+  // than relying on an offset, so results stay consistent even as new
+  // notifications are created between page loads.
+  const cursor = searchParams.get("cursor");
+
   const notifications = await prisma.notification.findMany({
     where: { userId: user.id, ...(unreadOnly ? { read: false } : {}) },
     orderBy: { createdAt: "desc" },
-    take: 50,
+    take: limit + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
   });
+
+  const hasMore = notifications.length > limit;
+  const page = hasMore ? notifications.slice(0, limit) : notifications;
+  const nextCursor = hasMore ? page[page.length - 1]?.id ?? null : null;
 
   const unreadCount = await prisma.notification.count({ where: { userId: user.id, read: false } });
 
-  return NextResponse.json({ notifications, unreadCount });
+  return NextResponse.json({ notifications: page, unreadCount, hasMore, nextCursor });
 }
 
 // PATCH /api/notifications — mark all as read

@@ -56,6 +56,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [notifLoading, setNotifLoading] = useState(false);
+  const [notifLoadingMore, setNotifLoadingMore] = useState(false);
+  const [notifCursor, setNotifCursor] = useState<string | null>(null);
+  const [notifHasMore, setNotifHasMore] = useState(false);
   const themeRef = useRef<HTMLDivElement>(null);
   const avatarRef = useRef<HTMLDivElement>(null);
   const bellRef = useRef<HTMLDivElement>(null);
@@ -96,10 +99,26 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       const d = await r.json();
       setNotifications(d.notifications ?? []);
       setUnreadCount(d.unreadCount ?? 0);
+      setNotifCursor(d.nextCursor ?? null);
+      setNotifHasMore(Boolean(d.hasMore));
     } catch { /* ignore */ } finally {
       setNotifLoading(false);
     }
   }, []);
+
+  const loadMoreNotifications = useCallback(async () => {
+    if (!notifCursor || notifLoadingMore) return;
+    setNotifLoadingMore(true);
+    try {
+      const r = await fetch(`/api/notifications?limit=20&cursor=${encodeURIComponent(notifCursor)}`);
+      const d = await r.json();
+      setNotifications((prev) => [...prev, ...(d.notifications ?? [])]);
+      setNotifCursor(d.nextCursor ?? null);
+      setNotifHasMore(Boolean(d.hasMore));
+    } catch { /* ignore */ } finally {
+      setNotifLoadingMore(false);
+    }
+  }, [notifCursor, notifLoadingMore]);
 
   const markRead = useCallback(async (id: string) => {
     setNotifications((prev) =>
@@ -412,6 +431,16 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                           </button>
                         );
                       })
+                    )}
+                    {notifHasMore && !notifLoading && (
+                      <button
+                        onClick={loadMoreNotifications}
+                        disabled={notifLoadingMore}
+                        className="block w-full py-2.5 text-center text-xs font-medium disabled:opacity-50"
+                        style={{ color: "var(--theme-nav-active-text, #6d28d9)" }}
+                      >
+                        {notifLoadingMore ? "Loading…" : "Load more"}
+                      </button>
                     )}
                   </div>
 
